@@ -374,6 +374,14 @@ def regex_extract(text: str) -> dict:
     return _clean(d)
 
 
+def _confident(d: dict) -> bool:
+    """True only if every key field was found AND subtotal + tax equals the total."""
+    need = ("vendor_name", "invoice_number", "invoice_date", "total", "subtotal", "tax")
+    if any(d.get(k) in (None, "") for k in need):
+        return False
+    return abs(d["subtotal"] + d["tax"] - d["total"]) <= MATH_TOLERANCE
+
+
 def extract_fields(path: Path, text: str, scanned: bool, images_fn, use_ai: bool = True):
     """Returns (data or None, source label, note)."""
     h = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
@@ -382,6 +390,10 @@ def extract_fields(path: Path, text: str, scanned: bool, images_fn, use_ai: bool
         return json.loads(cache_file.read_text()), "saved copy of an earlier AI read", ""
     note = ""
     if use_ai and os.getenv("GEMINI_API_KEY"):
+        if not scanned and not os.getenv("ALWAYS_USE_AI"):
+            quick = regex_extract(text)  # fast path: clean text PDF that the rules read with full confidence
+            if _confident(quick):
+                return quick, "rule-based reader (clean text PDF, AI not needed)", ""
         try:
             raw, model = gemini_extract(text, images_fn() if scanned else [], scanned)
             data = _clean(raw)
