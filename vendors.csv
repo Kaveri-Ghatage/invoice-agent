@@ -1,0 +1,6 @@
+vendor_id,vendor_name,gstin,city,status
+V001,Northwind Traders,29AAACN1234F1Z5,Bengaluru,approved
+V002,Bluepeak Logistics,29AABCB5678K1Z2,Bengaluru,approved
+V003,Greenleaf Office Supplies,29AAECG9012L1Z8,Mysuru,approved
+V004,Apex Cloud Services,29AAFCA3456M1Z1,Bengaluru,approved
+V005,Sunrise Printing Works,29AAGCS7890N1Z6,Hubballi,approved

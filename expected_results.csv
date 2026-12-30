@@ -1,0 +1,10 @@
+file,invoice_no,vendor,po_ref,total_incl_gst,expected_decision,why
+inv_01_clean_northwind.pdf,INV-20831,Northwind Traders,PO-4471,"47,200.00",APPROVED,Total equals PO total exactly
+inv_02_duplicate_northwind.pdf,INV-20831,Northwind Traders,PO-4471,"47,200.00",REJECTED (duplicate),Same vendor + invoice number as inv_01 already processed
+inv_03_split_a_bluepeak.pdf,BP-7741,Bluepeak Logistics,PO-5120,"59,000.00",APPROVED,"59,000 of 1,18,000 PO. Remaining balance 59,000"
+inv_04_split_b_bluepeak.pdf,BP-7802,Bluepeak Logistics,PO-5120,"59,000.00",APPROVED,"Matches remaining balance 59,000 after inv_03 (NOT the full PO)"
+inv_05_overbilled_greenleaf.pdf,GL-1093,Greenleaf Office Supplies,PO-6033,"29,500.00",REJECTED (over PO),"Total 29,500 vs PO 23,600 = +25% over, beyond 10% limit"
+inv_06_unknown_vendor.pdf,SS-0001,Shadow Supplies Co,PO-9999,"18,000.00",REJECTED (vendor not approved),Vendor not in approved list and PO-9999 does not exist
+inv_07_no_po_apex.pdf,ACS-5520,Apex Cloud Services,(none),"35,400.00",NEEDS REVIEW (suggested PO),"No PO number; vendor + amount match PO-7788 exactly -> suggest, do not auto-approve"
+inv_08_slightly_over_sunrise.pdf,SP-3310,Sunrise Printing Works,PO-8210,"12,272.00",NEEDS REVIEW (4% over),"12,272 vs PO 11,800 = +4.0%, between 2% and 10%"
+inv_09_scanned_missing_fields.pdf,(missing),Greenleaf Office Supplies,PO-6033,"23,600.00",NEEDS INFO,"Scanned image PDF. Invoice number and date are blank -> ask vendor. (Also PO-6033 total is 23,600 so amount looks fine)"

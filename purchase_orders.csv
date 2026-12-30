@@ -1,0 +1,6 @@
+po_number,vendor_name,po_total_incl_gst,po_date,description
+PO-4471,Northwind Traders,47200.0,2026-11-02,Office furniture
+PO-5120,Bluepeak Logistics,118000.0,2026-11-05,Freight services (2 shipments)
+PO-6033,Greenleaf Office Supplies,23600.0,2026-11-10,Stationery and consumables
+PO-7788,Apex Cloud Services,35400.0,2026-11-12,Cloud hosting - December
+PO-8210,Sunrise Printing Works,11800.0,2026-11-15,Brochure printing
