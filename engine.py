@@ -30,8 +30,12 @@ from pydantic import BaseModel, Field
 BASE = Path(__file__).resolve().parent
 load_dotenv(BASE / ".env")
 
-DATA_DIR = BASE / "test_data"
-INVOICE_DIR = DATA_DIR / "invoices"
+# Sample data: normally in test_data/, but also accepted flat next to app.py.
+DATA_DIR = BASE / "test_data" if (BASE / "test_data").exists() else BASE
+INVOICE_DIR = next(
+    (p for p in (DATA_DIR / "invoices", BASE / "invoices", DATA_DIR) if p.exists() and any(p.glob("inv_*.pdf"))),
+    DATA_DIR / "invoices",
+)
 
 # The database, AI-read cache and uploads live outside OneDrive (if possible)
 # so OneDrive sync never locks the database file.
