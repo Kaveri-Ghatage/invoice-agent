@@ -137,6 +137,30 @@ elif page == "Dashboard":
     for col, label in zip(cols[1:], ["APPROVED", "NEEDS REVIEW", "NEEDS INFO", "REJECTED"]):
         col.metric(label.title(), counts.get(label, 0))
 
+    if not df.empty:
+        # ---- business impact (all numbers come from the runs above; minutes are adjustable assumptions)
+        auto = int(counts.get("APPROVED", 0) + counts.get("REJECTED", 0))
+        human = int(counts.get("NEEDS REVIEW", 0) + counts.get("NEEDS INFO", 0))
+        with st.expander("Assumptions behind the time-saved figure (change them)"):
+            a1, a2 = st.columns(2)
+            manual_min = a1.number_input("Minutes an AP person needs per invoice by hand", 1.0, 60.0, 6.0, 0.5)
+            review_min = a2.number_input("Minutes to review a flagged invoice with the agent's notes", 0.5, 60.0, 2.0, 0.5)
+        saved = auto * manual_min + human * max(manual_min - review_min, 0)
+        blocked = float(df.loc[df["decision"] == "REJECTED", "total"].fillna(0).sum())
+        waiting = float(df.loc[df["decision"].isin(["NEEDS REVIEW", "NEEDS INFO"]), "total"].fillna(0).sum())
+        dups = int(df["headline"].fillna("").str.contains("Duplicate: invoice", regex=False).sum())
+        st.subheader("Business impact")
+        k = st.columns(4)
+        k[0].metric("Handled without a human", f"{auto} of {total_runs}", f"{round(100 * auto / total_runs)}%", delta_color="off")
+        k[1].metric("AP time saved (est.)", f"{saved:,.0f} min")
+        k[2].metric("Payments blocked", f"Rs. {blocked:,.0f}")
+        k[3].metric("Duplicates caught", dups)
+        st.caption(
+            f"Rs. {waiting:,.0f} is waiting for a human decision. 'Handled without a human' means approved or rejected "
+            "automatically; flagged invoices go to a person with the reasons already written. Time saved is an estimate "
+            "from the assumptions above, not a measurement."
+        )
+
     if df.empty:
         st.info("No runs yet. Go to 'Run an invoice', or use the self-test below.")
     else:
