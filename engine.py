@@ -109,6 +109,11 @@ def init_db() -> None:
             invoice_date TEXT, po_ref TEXT, matched_po TEXT, total REAL,
             decision TEXT, headline TEXT, reasons TEXT, extracted TEXT, source TEXT)"""
     )
+    # human-review columns (added later, so older databases are upgraded in place)
+    have = {r["name"] for r in _query("PRAGMA table_info(runs)")}
+    for col in ("final_decision", "reviewer", "review_note", "reviewed_at", "suggested_po"):
+        if col not in have:
+            _exec(f"ALTER TABLE runs ADD COLUMN {col} TEXT")
 
 
 def reset_db() -> None:
@@ -119,14 +124,14 @@ def reset_db() -> None:
 
 def load_runs() -> pd.DataFrame:
     init_db()
-    rows = _query("SELECT * FROM runs ORDER BY id DESC")
+    rows = _query("SELECT *, COALESCE(final_decision, decision) AS final_status FROM runs ORDER BY id DESC")
     return pd.DataFrame([dict(r) for r in rows])
 
 
 def find_duplicate(vendor: str, invoice_no: str):
     key = norm_inv(invoice_no)
     for r in _query(
-        "SELECT * FROM runs WHERE vendor = ? AND decision IN ('APPROVED','NEEDS REVIEW') ORDER BY id",
+        "SELECT * FROM runs WHERE vendor = ? AND COALESCE(final_decision, decision) IN ('APPROVED','NEEDS REVIEW') ORDER BY id",
         (vendor,),
     ):
         if norm_inv(r["invoice_no"]) == key:
@@ -136,7 +141,7 @@ def find_duplicate(vendor: str, invoice_no: str):
 
 def po_billed(po_number: str) -> float:
     rows = _query(
-        "SELECT COALESCE(SUM(total),0) AS s FROM runs WHERE matched_po = ? AND decision = 'APPROVED'",
+        "SELECT COALESCE(SUM(total),0) AS s FROM runs WHERE matched_po = ? AND COALESCE(final_decision, decision) = 'APPROVED'",
         (po_number,),
     )
     return float(rows[0]["s"]) if rows else 0.0
@@ -147,7 +152,8 @@ def save_run(r: "Result") -> int:
     d = r.data or {}
     return _exec(
         """INSERT INTO runs(run_time,file_name,vendor,invoice_no,invoice_date,po_ref,matched_po,
-           total,decision,headline,reasons,extracted,source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+           total,decision,headline,reasons,extracted,source,final_decision,suggested_po)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             r.file_name,
@@ -162,8 +168,37 @@ def save_run(r: "Result") -> int:
             json.dumps(r.reasons),
             json.dumps(d),
             r.source,
+            r.decision,
+            r.suggested_po or None,
         ),
     )
+
+
+def record_review(run_id: int, action: str, reviewer: str, note: str) -> str:
+    """A person decides a flagged invoice. The agent's own decision stays on record; the final status changes."""
+    init_db()
+    reviewer, note = (reviewer or "").strip(), (note or "").strip()
+    if action not in ("APPROVED", "REJECTED"):
+        raise ValueError("Action must be APPROVED or REJECTED.")
+    if not reviewer or not note:
+        raise ValueError("Please enter your name and a short reason.")
+    rows = _query("SELECT * FROM runs WHERE id = ?", (run_id,))
+    if not rows:
+        raise ValueError("That run was not found.")
+    r = rows[0]
+    if r["decision"] not in ("NEEDS REVIEW", "NEEDS INFO"):
+        raise ValueError("Only flagged invoices need a person's decision.")
+    if r["reviewer"]:
+        raise ValueError("This invoice was already decided by a person.")
+    if action == "APPROVED" and r["decision"] != "NEEDS REVIEW":
+        raise ValueError("An invoice with missing information cannot be approved. Ask the vendor for a corrected invoice.")
+    po = r["matched_po"] or (r["suggested_po"] if action == "APPROVED" else None)
+    _exec(
+        "UPDATE runs SET final_decision = ?, reviewer = ?, review_note = ?, reviewed_at = ?, matched_po = ? WHERE id = ?",
+        (action, reviewer, note, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), po, run_id),
+    )
+    tail = f" It now counts against {po}." if action == "APPROVED" and po else ""
+    return f"Run #{run_id} marked {action} by {reviewer}.{tail}"
 
 
 # ---------------------------------------------------------------- master data
